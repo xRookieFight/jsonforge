@@ -8,9 +8,13 @@
  */
 import { ElementNode } from "../element/ElementNode";
 import { ElementRegistry } from "../element/ElementRegistry";
+import { TEXTURE_KEYS } from "../element/TextureKeys";
 import { Container } from "../di/Container";
+import { isInternalKey } from "../io/jsonui/meta";
 import { BindingService } from "../services/BindingService";
+import { computeBox, resolveGridPlacements } from "../layout";
 import {
+  FORM_BUTTON_BINDINGS,
   JsonUiNode,
   buttonFaceTemplate,
   CloseButtonColours,
@@ -124,8 +128,6 @@ const SCOREBOARD_SOURCES: Record<string, { binding: string; collection?: string 
   player_score: { binding: "#player_score_sidebar", collection: "scoreboard_scores" }
 };
 
-const TEXTURE_KEYS = ["texture", "default_texture", "hover_texture", "pressed_texture", "icon_texture"];
-
 interface SerializeCtx {
   namespace: string;
   resolveTexture: TextureResolver;
@@ -198,15 +200,17 @@ export class ScreenSerializer {
   }
 
   private sizeOf(node: ElementNode, ctx: SerializeCtx): unknown[] {
-    const size = (node.properties["size"] as [number, number]) ?? [120, 40];
-    if (!ctx.fit) return size;
-    return [this.percent(size[0], ctx.parentSize[0]), this.percent(size[1], ctx.parentSize[1])];
+    return this.scaled((node.properties["size"] as [number, number]) ?? [120, 40], ctx);
   }
 
   private offsetOf(node: ElementNode, ctx: SerializeCtx): unknown[] {
-    const offset = (node.properties["offset"] as [number, number]) ?? [0, 0];
-    if (!ctx.fit) return offset;
-    return [this.percent(offset[0], ctx.parentSize[0]), this.percent(offset[1], ctx.parentSize[1])];
+    return this.scaled((node.properties["offset"] as [number, number]) ?? [0, 0], ctx);
+  }
+
+  /** Drawn units as they go into the file: shares of the parent, or plain numbers. */
+  private scaled(value: [number, number], ctx: SerializeCtx): unknown[] {
+    if (!ctx.fit) return value;
+    return [this.percent(value[0], ctx.parentSize[0]), this.percent(value[1], ctx.parentSize[1])];
   }
 
   /** Context for the children of a node, measured against that node. */
@@ -214,12 +218,20 @@ export class ScreenSerializer {
     return { ...ctx, fit, parentSize: (node.properties["size"] as [number, number]) ?? ctx.parentSize };
   }
 
-  private buildChildren(nodes: ElementNode[], ctx: SerializeCtx): Array<Record<string, JsonUiNode>> {
+  private buildChildren(
+    nodes: ElementNode[],
+    ctx: SerializeCtx,
+    parentType = "panel"
+  ): Array<Record<string, JsonUiNode>> {
     // Drawn form buttons that share a parent are one grid over the collection,
     // not one control each: that is what lets the script decide how many there
-    // are instead of the drawing.
+    // are instead of the drawing. A grid always starts at the first collection
+    // item, so it only fits when it holds every button of the screen. Inside a
+    // stack the offsets say nothing about where the buttons end up.
     const buttons = nodes.filter(node => node.typeId === "button");
-    const grid = buttons.length > 1 ? this.buildButtonGrid(buttons, ctx) : null;
+    const gridded =
+      buttons.length > 1 && buttons.length === ctx.buttonIndex.size && parentType !== "stack_panel";
+    const grid = gridded ? this.buildButtonGrid(buttons, ctx) : null;
     let gridPlaced = false;
 
     const out: Array<Record<string, JsonUiNode>> = [];
@@ -246,19 +258,25 @@ export class ScreenSerializer {
    * three places and the fourth simply is not there.
    */
   private buildButtonGrid(buttons: ElementNode[], ctx: SerializeCtx): Record<string, JsonUiNode> {
+    const parent = { x: 0, y: 0, width: ctx.parentSize[0], height: ctx.parentSize[1] };
     const boxes = buttons.map(node => {
-      const [w, h] = (node.properties["size"] as [number, number]) ?? [120, 40];
-      const [x, y] = (node.properties["offset"] as [number, number]) ?? [0, 0];
-      return { w, h, x, y };
+      const { x, y, width: w, height: h } = computeBox(
+        parent,
+        (node.properties["size"] as [number, number]) ?? [120, 40],
+        (node.properties["offset"] as [number, number]) ?? [0, 0],
+        (node.properties["anchor_from"] as string) ?? "center",
+        (node.properties["anchor_to"] as string) ?? "center"
+      );
+      return { x, y, w, h };
     });
 
-    const cols = countLanes(boxes.map(b => b.x), Math.min(...boxes.map(b => b.w)));
-    const rows = countLanes(boxes.map(b => b.y), Math.min(...boxes.map(b => b.h)));
+    const cols = countLanes(boxes.map(b => b.x + b.w / 2), Math.min(...boxes.map(b => b.w)));
+    const rows = countLanes(boxes.map(b => b.y + b.h / 2), Math.min(...boxes.map(b => b.h)));
 
-    const left = Math.min(...boxes.map(b => b.x - b.w / 2));
-    const right = Math.max(...boxes.map(b => b.x + b.w / 2));
-    const top = Math.min(...boxes.map(b => b.y - b.h / 2));
-    const bottom = Math.max(...boxes.map(b => b.y + b.h / 2));
+    const left = Math.min(...boxes.map(b => b.x));
+    const right = Math.max(...boxes.map(b => b.x + b.w));
+    const top = Math.min(...boxes.map(b => b.y));
+    const bottom = Math.max(...boxes.map(b => b.y + b.h));
 
     const gridW = right - left;
     const gridH = bottom - top;
@@ -277,13 +295,11 @@ export class ScreenSerializer {
     return {
       [name]: {
         type: "grid",
-        size: [this.percent(gridW, ctx.parentSize[0]), this.percent(gridH, ctx.parentSize[1])],
-        offset: [
-          this.percent((left + right) / 2, ctx.parentSize[0]),
-          this.percent((top + bottom) / 2, ctx.parentSize[1])
-        ],
-        anchor_from: model.properties["anchor_from"] ?? "center",
-        anchor_to: model.properties["anchor_to"] ?? "center",
+        size: this.scaled([gridW, gridH], ctx),
+        offset: this.scaled([left, top], ctx),
+        anchor_from: "top_left",
+        anchor_to: "top_left",
+        layer: model.properties["layer"] ?? 0,
         collection_name: FORM_BUTTON_COLLECTION,
         grid_item_template: `${ctx.namespace}.${cellName}`,
         grid_dimensions: [cols, rows]
@@ -310,10 +326,40 @@ export class ScreenSerializer {
     json["type"] = json["texture"] ? "image" : type.metadata().jsonUiType;
 
     if (type.metadata().acceptsChildren && node.children.length > 0) {
-      json["controls"] = this.buildChildren(node.children, this.childCtx(node, ctx));
+      json["controls"] =
+        node.typeId === "grid"
+          ? this.buildGridCells(node, ctx)
+          : this.buildChildren(node.children, this.childCtx(node, ctx), node.typeId);
     }
 
     return { [this.uniqueName(node.name, ctx)]: json };
+  }
+
+  /**
+   * The items of a drawn grid, each inside a panel that fills its cell. The
+   * game measures the size of a grid item against the grid, not the cell.
+   */
+  private buildGridCells(node: ElementNode, ctx: SerializeCtx): Array<Record<string, JsonUiNode>> {
+    const inner = this.childCtx(node, ctx);
+    const [width, height] = inner.parentSize;
+
+    const out: Array<Record<string, JsonUiNode>> = [];
+    for (const { child, column, row, cellBox } of resolveGridPlacements(node, { x: 0, y: 0, width, height })) {
+      const cell: [number, number] = [cellBox.width, cellBox.height];
+      const entry = this.buildNode(child, { ...inner, parentSize: cell });
+      if (!entry) continue;
+      const [name, json] = Object.entries(entry)[0];
+      delete json["grid_position"];
+      out.push({
+        [this.uniqueName(`${name}_cell`, ctx)]: {
+          type: "panel",
+          size: this.scaled(cell, inner),
+          grid_position: [column, row],
+          controls: [entry]
+        }
+      });
+    }
+    return out;
   }
 
   /**
@@ -334,14 +380,14 @@ export class ScreenSerializer {
       type: "panel",
       size: text["size"],
       offset: text["offset"],
-      anchor_from: node.properties["anchor_from"] ?? "top_left",
-      anchor_to: node.properties["anchor_to"] ?? "top_left",
+      anchor_from: node.properties["anchor_from"] ?? "center",
+      anchor_to: node.properties["anchor_to"] ?? "center",
       layer: node.properties["layer"] ?? 0,
       controls: [
         {
           [`${name}_text`]: {
             ...text,
-            size: [(text["size"] as unknown[])[0], "default"],
+            size: ["100%", "default"],
             offset: [0, 0],
             anchor_from: "center",
             anchor_to: "center",
@@ -420,8 +466,8 @@ export class ScreenSerializer {
         collection_name: wiring.collection,
         size: this.sizeOf(node, ctx),
         offset: this.offsetOf(node, ctx),
-        anchor_from: node.properties["anchor_from"] ?? "top_left",
-        anchor_to: node.properties["anchor_to"] ?? "top_left",
+        anchor_from: node.properties["anchor_from"] ?? "center",
+        anchor_to: node.properties["anchor_to"] ?? "center",
         layer: node.properties["layer"] ?? 0,
         controls: [{ [`${wrapperName}_value`]: label }]
       }
@@ -446,8 +492,8 @@ export class ScreenSerializer {
         collection_name: FORM_BUTTON_COLLECTION,
         size: this.sizeOf(node, ctx),
         offset: this.offsetOf(node, ctx),
-        anchor_from: node.properties["anchor_from"] ?? "top_left",
-        anchor_to: node.properties["anchor_to"] ?? "top_left",
+        anchor_from: node.properties["anchor_from"] ?? "center",
+        anchor_to: node.properties["anchor_to"] ?? "center",
         controls: [{ [`${wrapperName}_button@${ctx.namespace}.custom_button`]: button }]
       }
     };
@@ -488,7 +534,9 @@ export class ScreenSerializer {
     }
 
     const bindings = this.bindings(node);
-    if (bindings) button["bindings"] = bindings;
+    // A `bindings` array replaces the inherited one, and without the inherited
+    // ones the button never shows.
+    if (bindings) button["bindings"] = [...FORM_BUTTON_BINDINGS, ...bindings];
 
     return button;
   }
@@ -540,8 +588,8 @@ export class ScreenSerializer {
       size: this.sizeOf(node, ctx),
       orientation: "vertical",
       layer: 0,
-      anchor_from: node.properties["anchor_from"] ?? "top_left",
-      anchor_to: node.properties["anchor_to"] ?? "top_left",
+      anchor_from: node.properties["anchor_from"] ?? "center",
+      anchor_to: node.properties["anchor_to"] ?? "center",
       offset: this.offsetOf(node, ctx),
       controls: [
         {
@@ -566,7 +614,7 @@ export class ScreenSerializer {
       if (value === undefined || value === null) continue;
       if (typeof value === "string" && value === "") continue;
       if (Array.isArray(value) && value.length === 0) continue;
-      if (SKIPPED_KEYS.has(key)) continue;
+      if (SKIPPED_KEYS.has(key) || isInternalKey(key)) continue;
       const clean = TEXTURE_KEYS.includes(key) ? this.texture(value, ctx) : this.sanitize(key, value);
       if (clean !== undefined) json[key] = clean;
     }
@@ -620,7 +668,11 @@ export class ScreenSerializer {
   private bindings(node: ElementNode): unknown[] | null {
     if (!Container.isBooted()) return null;
     const list = Container.resolve<BindingService>(BindingService.NAME).get(node.id);
-    return list.length > 0 ? list : null;
+    if (list.length === 0) return null;
+    // `id` only serves the editor, and empty fields would be read as values.
+    return list.map(({ id: _id, ...binding }) =>
+      Object.fromEntries(Object.entries(binding).filter(([, value]) => value !== undefined && value !== ""))
+    );
   }
 
   private texture(value: unknown, ctx: SerializeCtx): string {

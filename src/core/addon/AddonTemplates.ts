@@ -98,6 +98,24 @@ export function buttonFaceTemplate(): JsonUiNode {
   };
 }
 
+/** Ties a button to its collection item and hides it when there is none. */
+export const FORM_BUTTON_BINDINGS: JsonUiNode[] = [
+  {
+    binding_type: "collection_details",
+    binding_collection_name: FORM_BUTTON_COLLECTION
+  },
+  {
+    binding_name: "#form_button_text",
+    binding_type: "collection",
+    binding_collection_name: FORM_BUTTON_COLLECTION
+  },
+  {
+    binding_type: "view",
+    source_property_name: "(not (#form_button_text = ''))",
+    target_property_name: "#visible"
+  }
+];
+
 /**
  * The form button itself.
  *
@@ -144,22 +162,7 @@ export function customButtonTemplate(namespace: string): JsonUiNode {
     anchor_from: "top_left",
     anchor_to: "top_left",
 
-    bindings: [
-      {
-        binding_type: "collection_details",
-        binding_collection_name: FORM_BUTTON_COLLECTION
-      },
-      {
-        binding_name: "#form_button_text",
-        binding_type: "collection",
-        binding_collection_name: FORM_BUTTON_COLLECTION
-      },
-      {
-        binding_type: "view",
-        source_property_name: "(not (#form_button_text = ''))",
-        target_property_name: "#visible"
-      }
-    ]
+    bindings: FORM_BUTTON_BINDINGS
   };
 }
 
@@ -484,16 +487,30 @@ export function hudScreenTemplate(routes: ScreenRoute[]): string {
 /**
  * Builds `ui/server_form.json`.
  *
- * The file carries the name of a vanilla screen, so it REPLACES the original
- * entirely. It does two things: it hands the form the whole display instead of
- * the vanilla dialog box, and it routes. For each screen it shows that screen's
- * panel when the form title contains the screen name - the string subtraction
- * trick of JSON UI.
- *
- * There is no fallback body: while this pack is active, a form whose title
- * matches no screen opens empty.
+ * The game merges a UI file with the vanilla one control by control, so only
+ * what changes is written here. Forms get the whole display instead of the
+ * vanilla dialog box, and a router picks what to show: the panel of the screen
+ * whose name is in the form title, found with the string subtraction trick of
+ * JSON UI, or the vanilla form when no name matches.
  */
 export function serverFormTemplate(routes: ScreenRoute[]): string {
+  const unmatched = routes.map(route => `((#title_text - '${route.flag}') = #title_text)`);
+  const vanillaForm = {
+    vanilla_form: {
+      type: "panel",
+      size: ["100%", "100%"],
+      bindings: [
+        { binding_name: "#title_text" },
+        {
+          binding_type: "view",
+          source_property_name: unmatched.reduce((all, one) => `(${all} and ${one})`),
+          target_property_name: "#visible"
+        }
+      ],
+      controls: [{ "form@server_form.long_form": {} }]
+    }
+  };
+
   const controls = routes.map(route => ({
     [`${route.namespace}@${route.namespace}.${route.namespace}`]: {
       layer: 10,
@@ -511,12 +528,9 @@ export function serverFormTemplate(routes: ScreenRoute[]): string {
   const doc = {
     namespace: "server_form",
 
-    // Redefining `long_form` alone is not enough: the vanilla one inherits
-    // `common_dialogs.main_panel_no_buttons`, a fixed 260x210 dialog, and the
-    // screen keeps instantiating it through its own factory. The drawn layout
-    // then measures its percentages against that box instead of the display
-    // and comes out a fraction of the intended size. Sending the screen at a
-    // content panel of our own drops the dialog frame for good.
+    // Changing `long_form` alone is not enough: the vanilla one is a fixed size
+    // dialog, and a layout inside it measures its percentages against that box
+    // instead of the display. A content panel of our own has no such frame.
     "third_party_server_screen@common.base_screen": {
       $screen_content: "server_form.jsonforge_screen_content"
     },
@@ -529,7 +543,7 @@ export function serverFormTemplate(routes: ScreenRoute[]): string {
           server_form_factory: {
             type: "factory",
             control_ids: {
-              long_form: "@server_form.long_form",
+              long_form: "@server_form.jsonforge_router",
               custom_form: "@server_form.custom_form"
             }
           }
@@ -537,18 +551,16 @@ export function serverFormTemplate(routes: ScreenRoute[]): string {
       ]
     },
 
-    long_form: {
+    jsonforge_router: {
       type: "panel",
       size: ["100%", "100%"],
-      controls
+      controls: [vanillaForm, ...controls]
     },
 
-    // The factory names both forms, and this file replaces the vanilla one, so
-    // the modal has to be declared here as well or the reference dangles and
-    // the screen fails to build. It keeps the vanilla dialog.
-    "custom_form@common_dialogs.main_panel_no_buttons": {
-      size: [260, 210]
-    }
+    // Named without changes, so the references above resolve even if this file
+    // ends up standing on its own.
+    "long_form@common_dialogs.main_panel_no_buttons": {},
+    "custom_form@common_dialogs.main_panel_no_buttons": {}
   };
 
   return JSON.stringify(doc, null, 4) + "\n";

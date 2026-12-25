@@ -3,6 +3,7 @@ import { Container } from "../di/Container";
 import { ProjectService } from "./ProjectService";
 import { FileService } from "./FileService";
 import { AddonPackBuilder } from "../addon/AddonPackBuilder";
+import { generateScript } from "../addon/ScriptGenerator";
 import { AddonBuildResult, AddonScreen, ScriptApi, toNamespace } from "../addon/AddonTypes";
 
 export interface AddonExportSettings {
@@ -41,7 +42,7 @@ export class AddonExportService extends Service {
     const name = project.hasProject() ? project.getMeta().name : "JsonForge Pack";
     return {
       packName: name,
-      screenName: name,
+      screenName: project.getScreens()[0]?.name ?? name,
       triggerItem: "minecraft:stick",
       scriptApi: "1.x",
       scaleMode: "fit",
@@ -53,17 +54,8 @@ export class AddonExportService extends Service {
   }
 
   public async build(settings: AddonExportSettings): Promise<AddonBuildResult> {
-    const project = Container.resolve<ProjectService>(ProjectService.NAME);
-    if (!project.hasProject()) throw new Error("No project loaded.");
-
-    const screen: AddonScreen = {
-      name: settings.screenName,
-      namespace: project.getMeta().namespace || toNamespace(settings.screenName),
-      root: project.getRoot()
-    };
-
     return await this.builder.build({
-      screens: [screen],
+      screens: this.screens(settings),
       packName: settings.packName,
       triggerItem: settings.triggerItem,
       scriptApi: settings.scriptApi,
@@ -73,6 +65,39 @@ export class AddonExportService extends Service {
       showObjectiveTitle: settings.showObjectiveTitle,
       showScoreRows: settings.showScoreRows
     });
+  }
+
+  /** The behavior pack script as it would ship, or "" when none does. */
+  public previewScript(settings: AddonExportSettings): string {
+    const sidebarObjective = settings.sidebarObjective.trim() || undefined;
+    if (settings.screenTarget !== "form" && !sidebarObjective) return "";
+    return generateScript(this.screens(settings), { triggerItem: settings.triggerItem, sidebarObjective });
+  }
+
+  /**
+   * Screens of the pack, the one the trigger item opens first. A HUD overlay or
+   * a scoreboard is a single drawing, so only that first screen goes in.
+   */
+  private screens(settings: AddonExportSettings): AddonScreen[] {
+    const project = Container.resolve<ProjectService>(ProjectService.NAME);
+    if (!project.hasProject()) throw new Error("No project loaded.");
+
+    const base = toNamespace(project.getMeta().namespace || settings.screenName);
+    const drawn = project.getScreens();
+    const used = new Set<string>();
+    const unique = (wanted: string): string => {
+      let namespace = wanted;
+      for (let n = 2; used.has(namespace); n++) namespace = `${wanted}_${n}`;
+      used.add(namespace);
+      return namespace;
+    };
+
+    return (settings.screenTarget === "form" ? drawn : drawn.slice(0, 1)).map((screen, i) => ({
+      name: i === 0 ? settings.screenName : screen.name,
+      target: screen.name,
+      namespace: unique(i === 0 ? base : `${base}_${toNamespace(screen.name)}`),
+      root: screen.root
+    }));
   }
 
   /** Builds the pack and asks the user where to write it. */

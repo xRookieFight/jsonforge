@@ -10,6 +10,6 @@ export class ProjectSerializer {
     if (parsed.version !== 1) {
       throw new Error(`Unsupported project version: ${parsed.version}`);
     }
-    return { meta: parsed.meta, root: parsed.root };
+    return { meta: parsed.meta, root: parsed.root, screens: parsed.screens, bindings: parsed.bindings };
   }
 }

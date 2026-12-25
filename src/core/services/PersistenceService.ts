@@ -3,7 +3,13 @@ import { Service, ServicePriority } from "../base/Service";
 interface DBSchema {
   projects: { id: string; name: string; updatedAt: number; data: unknown };
   settings: { key: string; value: unknown };
-  textures: { id: string; name: string; mime: string; blob: Blob };
+  textures: { id: string; name: string; mime: string; blob: Blob } & TextureSlicing;
+}
+
+/** Nine-slice data of an uploaded texture, absent on rows that never had any. */
+export interface TextureSlicing {
+  nineSlice?: [number, number, number, number];
+  baseSize?: [number, number];
 }
 
 export class PersistenceService extends Service {
@@ -50,8 +56,8 @@ export class PersistenceService extends Service {
     return row?.value ?? null;
   }
 
-  public async putTexture(id: string, name: string, mime: string, blob: Blob): Promise<void> {
-    await this.put("textures", { id, name, mime, blob });
+  public async putTexture(id: string, name: string, mime: string, blob: Blob, slicing: TextureSlicing = {}): Promise<void> {
+    await this.put("textures", { id, name, mime, blob, ...slicing });
   }
 
   public async getTexture(id: string): Promise<DBSchema["textures"] | null> {

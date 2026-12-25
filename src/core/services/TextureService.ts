@@ -63,6 +63,8 @@ export class TextureService extends Service {
     for (const row of stored) {
       if (this.cache.has(row.id)) continue;
       const meta = await this.buildMeta(row.id, row.name, row.mime, row.blob);
+      if (row.nineSlice) meta.nineSlice = row.nineSlice;
+      meta.baseSize = row.baseSize;
       this.cache.set(meta.id, meta);
     }
     await this.loadVanillaManifest();
@@ -195,10 +197,23 @@ export class TextureService extends Service {
     this.bus.emit("texture:list", this.list());
   }
 
-  public setNineSlice(id: string, value: [number, number, number, number]): void {
+  /** Bundled textures only change for this session, uploads keep the value. */
+  public async setNineSlice(
+    id: string,
+    value: [number, number, number, number],
+    baseSize?: [number, number]
+  ): Promise<void> {
     const meta = this.cache.get(id);
     if (!meta) return;
     meta.nineSlice = value;
+    if (baseSize) meta.baseSize = baseSize;
+    if (meta.source === "user") {
+      const persistence = Container.resolve<PersistenceService>(PersistenceService.NAME);
+      const row = await persistence.getTexture(id);
+      if (row) {
+        await persistence.putTexture(id, row.name, row.mime, row.blob, { nineSlice: value, baseSize: meta.baseSize });
+      }
+    }
     this.bus.emit("texture:updated", meta);
   }
 

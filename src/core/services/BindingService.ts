@@ -1,5 +1,7 @@
 import { Service, ServicePriority } from "../base/Service";
+import { Container } from "../di/Container";
 import { EventBus } from "../event/EventBus";
+import { ProjectService } from "./ProjectService";
 
 export interface BindingDescriptor {
   id: string;
@@ -9,8 +11,16 @@ export interface BindingDescriptor {
   target_property_name?: string;
   source_control_name?: string;
   binding_collection_name?: string;
+  binding_name_override?: string;
+  binding_condition?: string;
 }
 
+/**
+ * Bindings by element id.
+ *
+ * Writes here are raw. User edits go through `setBindings` of the project
+ * store, which adds undo and marks the project dirty.
+ */
 export class BindingService extends Service {
   public static readonly NAME = "BindingService";
   public readonly bus = new EventBus();
@@ -23,6 +33,11 @@ export class BindingService extends Service {
 
   public getPriority(): ServicePriority {
     return ServicePriority.BINDING;
+  }
+
+  public async onEnable(): Promise<void> {
+    await super.onEnable();
+    Container.resolve<ProjectService>(ProjectService.NAME).bus.on("project:reset", () => this.bindings.clear());
   }
 
   public set(elementId: string, bindings: BindingDescriptor[]): void {

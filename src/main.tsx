@@ -15,9 +15,11 @@ import { BindingService } from "./core/services/BindingService";
 import { PresetService } from "./core/services/PresetService";
 import { KeyboardService } from "./core/services/KeyboardService";
 import { FileService } from "./core/services/FileService";
+import { ProjectFileService } from "./core/services/ProjectFileService";
 import { AutoSaveService } from "./core/services/AutoSaveService";
 import { AddonExportService } from "./core/services/AddonExportService";
 import { WorldInstallService } from "./core/services/WorldInstallService";
+import { McpService } from "./core/mcp/McpService";
 
 async function bootstrap(): Promise<void> {
   ElementBootstrap.registerDefaults();
@@ -32,9 +34,11 @@ async function bootstrap(): Promise<void> {
     new PresetService(),
     new KeyboardService(),
     new FileService(),
+    new ProjectFileService(),
     new AutoSaveService(),
     new AddonExportService(),
-    new WorldInstallService()
+    new WorldInstallService(),
+    new McpService()
   ]);
 
   ReactDOM.createRoot(document.getElementById("root")!).render(

@@ -12,6 +12,8 @@ export interface AddonScreen {
   name: string;
   namespace: string;
   root: ElementNode;
+  /** Name buttons use to open this screen, when it differs from `name`. */
+  target?: string;
 }
 
 export interface AddonBuildOptions {
@@ -67,4 +69,15 @@ export function toNamespace(name: string): string {
  */
 export function sanitizeFlag(name: string): string {
   return name.replace(/['"\\]/g, "").trim();
+}
+
+/**
+ * What the form title starts with to open each screen.
+ *
+ * Routing asks whether the title contains the flag, so with several screens a
+ * bare name like "shop" would also match "shop_items". Brackets end that.
+ */
+export function screenFlags(screens: AddonScreen[]): string[] {
+  if (screens.length === 1) return [sanitizeFlag(screens[0].name)];
+  return screens.map(screen => `[${sanitizeFlag(screen.name).replace(/[[\]]/g, "")}]`);
 }

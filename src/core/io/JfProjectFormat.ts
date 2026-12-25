@@ -1,9 +1,9 @@
 import { Container } from "../di/Container";
-import { ProjectService, ProjectSnapshot } from "../services/ProjectService";
-import { BindingService, BindingDescriptor } from "../services/BindingService";
+import { ProjectScreenData, ProjectService, ProjectSnapshot } from "../services/ProjectService";
+import { BindingDescriptor } from "../services/BindingService";
 import { TextureService } from "../services/TextureService";
 import { PersistenceService } from "../services/PersistenceService";
-import { ElementNode } from "../element/ElementNode";
+import { TEXTURE_KEYS } from "../element/TextureKeys";
 
 export interface JfProjectTextureEntry {
   id: string;
@@ -12,6 +12,7 @@ export interface JfProjectTextureEntry {
   width: number;
   height: number;
   nineSlice: [number, number, number, number];
+  baseSize?: [number, number];
   data: string;
 }
 
@@ -22,6 +23,7 @@ export interface JfProjectBundle {
   exportedAt: number;
   meta: ProjectSnapshot["meta"];
   root: ProjectSnapshot["root"];
+  screens?: ProjectScreenData[];
   bindings: Record<string, BindingDescriptor[]>;
   textures: JfProjectTextureEntry[];
 }
@@ -35,12 +37,8 @@ export class JfProjectFormat {
     if (!project.hasProject()) throw new Error("No project loaded.");
     const snapshot = project.snapshot();
 
-    const bindings = Container.resolve<BindingService>(BindingService.NAME).all();
-    const usedBindings: Record<string, BindingDescriptor[]> = {};
-    for (const [id, list] of bindings) usedBindings[id] = list;
-
     const textureService = Container.resolve<TextureService>(TextureService.NAME);
-    const usedTextures = JfProjectFormat.collectTextureNames(snapshot.root);
+    const usedTextures = JfProjectFormat.collectTextureNames(snapshot.screens?.map(s => s.root) ?? [snapshot.root]);
     const persistence = Container.resolve<PersistenceService>(PersistenceService.NAME);
     const textureEntries: JfProjectTextureEntry[] = [];
     for (const meta of textureService.list()) {
@@ -55,6 +53,7 @@ export class JfProjectFormat {
         width: meta.width,
         height: meta.height,
         nineSlice: meta.nineSlice,
+        baseSize: meta.baseSize,
         data
       });
     }
@@ -66,7 +65,8 @@ export class JfProjectFormat {
       exportedAt: Date.now(),
       meta: snapshot.meta,
       root: snapshot.root,
-      bindings: usedBindings,
+      screens: snapshot.screens,
+      bindings: snapshot.bindings ?? {},
       textures: textureEntries
     };
     return JSON.stringify(bundle, null, 2);
@@ -78,37 +78,41 @@ export class JfProjectFormat {
     if (bundle.version !== 1) throw new Error(`Unsupported .jfproject version: ${bundle.version}`);
     if (!bundle.meta || !bundle.root) throw new Error("Bundle missing meta or root.");
 
-    const root = ElementNode.fromData(bundle.root);
-    Container.resolve<ProjectService>(ProjectService.NAME).set(bundle.meta, root);
-
-    const bindingService = Container.resolve<BindingService>(BindingService.NAME);
-    for (const [elementId, list] of Object.entries(bundle.bindings ?? {})) {
-      bindingService.set(elementId, list);
-    }
-
     const textureService = Container.resolve<TextureService>(TextureService.NAME);
     const persistence = Container.resolve<PersistenceService>(PersistenceService.NAME);
     const existing = new Set(textureService.list().map(t => t.id));
     for (const entry of bundle.textures ?? []) {
       if (existing.has(entry.id)) continue;
       const blob = await JfProjectFormat.base64ToBlob(entry.data, entry.mime);
-      await persistence.putTexture(entry.id, entry.name, entry.mime, blob);
+      await persistence.putTexture(entry.id, entry.name, entry.mime, blob, {
+        nineSlice: entry.nineSlice,
+        baseSize: entry.baseSize
+      });
     }
 
     if ((bundle.textures ?? []).length > 0) {
       await textureService.onDisable();
       await textureService.onEnable();
     }
+
+    Container.resolve<ProjectService>(ProjectService.NAME).load({
+      meta: bundle.meta,
+      root: bundle.root,
+      screens: bundle.screens,
+      bindings: bundle.bindings
+    });
   }
 
-  private static collectTextureNames(rootData: ProjectSnapshot["root"]): Set<string> {
+  private static collectTextureNames(roots: ProjectSnapshot["root"][]): Set<string> {
     const out = new Set<string>();
     const walk = (data: { properties: Record<string, unknown>; children: ProjectSnapshot["root"][] }) => {
-      const tex = data.properties["texture"];
-      if (typeof tex === "string" && tex.length > 0) out.add(tex);
+      for (const key of TEXTURE_KEYS) {
+        const texture = data.properties[key];
+        if (typeof texture === "string" && texture.length > 0) out.add(texture);
+      }
       for (const child of data.children ?? []) walk(child);
     };
-    walk(rootData);
+    roots.forEach(walk);
     return out;
   }
 

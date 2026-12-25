@@ -13,7 +13,7 @@
  *     is the logical size the borders refer to
  */
 import JSZip from "jszip";
-import { AddonBuildOptions, AddonBuildResult, ScriptApi, sanitizeFlag, toNamespace } from "./AddonTypes";
+import { AddonBuildOptions, AddonBuildResult, ScriptApi, screenFlags, toNamespace } from "./AddonTypes";
 import { ScreenRoute, hudScreenTemplate, scoreboardsTemplate, serverFormTemplate, SidebarBox } from "./AddonTemplates";
 import { ElementNode } from "../element/ElementNode";
 import { ScreenSerializer } from "./ScreenSerializer";
@@ -78,7 +78,8 @@ export class AddonPackBuilder {
     const routes: ScreenRoute[] = [];
     const uiDefs: string[] = [];
 
-    for (const screen of options.screens) {
+    const flags = screenFlags(options.screens);
+    for (const [i, screen] of options.screens.entries()) {
       const namespace = screen.namespace || toNamespace(screen.name);
       if (screen.root.children.length === 0) {
         warnings.push(`Screen "${screen.name}" is empty - it will open blank.`);
@@ -93,7 +94,7 @@ export class AddonPackBuilder {
         omitControlNineslice: true,
         scaleMode: scoreboard ? "absolute" : options.scaleMode ?? "fit",
         fillParent: scoreboard,
-        titleFlag: sanitizeFlag(screen.name),
+        titleFlag: flags[i],
         // Only a form is a screen the player opens and has to get out of.
         closeButton: !hud && !scoreboard
       });
@@ -101,7 +102,7 @@ export class AddonPackBuilder {
       const path = `ui/${packNamespace}/${namespace}.json`;
       zip.file(`${rpDir}${path}`, serializer.serializeToString(body));
       uiDefs.push(path);
-      routes.push({ flag: sanitizeFlag(screen.name), namespace });
+      routes.push({ flag: flags[i], namespace });
     }
 
     // Neither server_form.json nor hud_screen.json goes into _ui_defs: both
@@ -393,9 +394,9 @@ load if they do not exist. Any button text may contain {score:objective}; the
 script replaces it with the player's current score every time the form opens.
 
 FORMS THAT ARE NOT YOURS
-While this pack is active, a form whose title matches no screen here opens
-empty. The pack has to replace ui/server_form.json completely in order to
-route. If you need ordinary forms in the same world, disable the resource pack.
+A form whose title matches no screen here opens as the vanilla form, so other
+addons keep working. If another pack also changes ui/server_form.json, the one
+higher in the list wins.
 
 IF NOTHING SHOWS UP
 - Check that both packs are enabled and Beta APIs are on.

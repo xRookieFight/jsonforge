@@ -13,6 +13,11 @@ export function useServiceSync(): void {
     const history = Container.resolve<HistoryService>(HistoryService.NAME);
     const unsubs = [
       project.bus.on("project:changed", () => refresh()),
+      project.bus.on("project:screen-changed", () => {
+        selection.clear();
+        refresh();
+      }),
+      project.bus.on("project:reset", () => selection.clear()),
       project.bus.on("project:tree-changed", () => refresh()),
       project.bus.on("project:dirty", () => refresh()),
       selection.bus.on("selection:changed", () => refresh()),

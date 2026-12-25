@@ -6,8 +6,8 @@ import { AddonExportService, AddonExportSettings } from "../../core/services/Add
 import { ProjectService } from "../../core/services/ProjectService";
 import { WorldInstallService } from "../../core/services/WorldInstallService";
 import { MinecraftWorld } from "../../platform/PlatformBridge";
-import { generateScript } from "../../core/addon/ScriptGenerator";
-import { AddonBuildResult, toNamespace } from "../../core/addon/AddonTypes";
+import { Problems } from "../layout/Problems";
+import { AddonBuildResult } from "../../core/addon/AddonTypes";
 import { collectFormButtons } from "../../core/addon/FormButtons";
 import { useProjectStore } from "../../state/projectStore";
 
@@ -16,7 +16,7 @@ interface Props {
   onClose(): void;
 }
 
-/** Items commonly used to open the menu - the field accepts any id. */
+/** Items commonly used to open the menu, the field accepts any id. */
 const COMMON_ITEMS = [
   "minecraft:stick",
   "minecraft:compass",
@@ -48,37 +48,27 @@ export function ExportAddonModal({ open, onClose }: Props) {
     void installer.listWorlds().then(found => {
       setWorlds(found);
       setWorld(current => (found.some(item => item.path === current) ? current : found[0]?.path ?? ""));
-    });
+    }).catch(reason => setError(String(reason)));
   }, [open]);
 
   const summary = useMemo(() => {
     const project = Container.resolve<ProjectService>(ProjectService.NAME);
     if (!open || !project.hasProject()) return null;
-    const root = project.getRoot();
+    const screens = settings?.screenTarget === "form" ? project.getScreens() : project.getScreens().slice(0, 1);
     let elements = 0;
-    const walk = (node: typeof root): void => {
+    const walk = (node: typeof screens[number]["root"]): void => {
       elements += node.children.length;
       for (const child of node.children) walk(child);
     };
-    walk(root);
-    return { elements, buttons: collectFormButtons(root).length, namespace: project.getMeta().namespace };
-  }, [open, version]);
+    for (const screen of screens) walk(screen.root);
+    const buttons = screens.reduce((n, screen) => n + collectFormButtons(screen.root).length, 0);
+    return { elements, buttons, namespace: project.getMeta().namespace };
+  }, [open, version, settings?.screenTarget]);
 
   const script = useMemo(() => {
     const project = Container.resolve<ProjectService>(ProjectService.NAME);
     if (!open || !settings || !project.hasProject()) return "";
-    // A HUD overlay is resource pack only - nothing runs, so nothing to show.
-    if (settings.screenTarget !== "form" && !settings.sidebarObjective.trim()) return "";
-    return generateScript(
-      [
-        {
-          name: settings.screenName,
-          namespace: project.getMeta().namespace || toNamespace(settings.screenName),
-          root: project.getRoot()
-        }
-      ],
-      { triggerItem: settings.triggerItem, sidebarObjective: settings.sidebarObjective.trim() || undefined }
-    );
+    return Container.resolve<AddonExportService>(AddonExportService.NAME).previewScript(settings);
   }, [open, settings, version]);
 
   if (!settings) return <ModalShell title="Export Addon" open={open} onClose={onClose} width={640}><div /></ModalShell>;
@@ -116,7 +106,7 @@ export function ExportAddonModal({ open, onClose }: Props) {
       const installer = Container.resolve<WorldInstallService>(WorldInstallService.NAME);
       const report = await installer.install(built, target);
       setResult(built);
-      setInstalled(`${report.world.name} - ${report.packs.join(", ")}`);
+      setInstalled(`${report.world.name}, ${report.packs.join(", ")}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -133,6 +123,7 @@ export function ExportAddonModal({ open, onClose }: Props) {
   return (
     <ModalShell title="Export Addon (.mcaddon)" open={open} onClose={onClose} width={640}>
       <div className="jf-form jf-addon">
+        <Problems close={onClose} />
         <div className="jf-form__row">
           <label>Pack Name</label>
           <input
@@ -143,7 +134,7 @@ export function ExportAddonModal({ open, onClose }: Props) {
           />
         </div>
         <div className="jf-form__row">
-          <label>Screen Name</label>
+          <label>Start Screen Name</label>
           <input
             className="jf-input"
             value={settings.screenName}
@@ -160,9 +151,9 @@ export function ExportAddonModal({ open, onClose }: Props) {
             value={settings.screenTarget}
             onChange={e => patch({ screenTarget: e.target.value as AddonExportSettings["screenTarget"] })}
           >
-            <option value="form">Form - opens with the trigger item (own world)</option>
-            <option value="hud">HUD overlay - always on screen (works on servers)</option>
-            <option value="scoreboard">Scoreboard - replaces the vanilla sidebar (live names and scores)</option>
+            <option value="form">Form (trigger item)</option>
+            <option value="hud">HUD overlay (always visible)</option>
+            <option value="scoreboard">Scoreboard (sidebar)</option>
           </select>
         </div>
 
@@ -174,7 +165,7 @@ export function ExportAddonModal({ open, onClose }: Props) {
             value={settings.triggerItem}
             spellCheck={false}
             disabled={scriptless}
-            title={scriptless ? "A HUD overlay is always on screen - nothing opens it" : undefined}
+            title={scriptless ? "A HUD overlay is always on screen, nothing opens it" : undefined}
             onChange={e => patch({ triggerItem: e.target.value })}
           />
           <datalist id="jf-trigger-items">
@@ -191,8 +182,8 @@ export function ExportAddonModal({ open, onClose }: Props) {
             disabled={scriptless}
             onChange={e => patch({ scriptApi: e.target.value as AddonExportSettings["scriptApi"] })}
           >
-            <option value="1.x">1.x - @minecraft/server 1.11.0</option>
-            <option value="2.x">2.x - @minecraft/server 2.0.0</option>
+            <option value="1.x">1.x, @minecraft/server 1.11.0</option>
+            <option value="2.x">2.x, @minecraft/server 2.0.0</option>
           </select>
         </div>
 
@@ -231,7 +222,7 @@ export function ExportAddonModal({ open, onClose }: Props) {
           </label>
           <input
             className="jf-input"
-            placeholder="empty - leave the sidebar alone"
+            placeholder="Leave blank to keep the sidebar"
             value={settings.sidebarObjective}
             spellCheck={false}
             onChange={e => patch({ sidebarObjective: e.target.value })}
@@ -245,8 +236,8 @@ export function ExportAddonModal({ open, onClose }: Props) {
             value={settings.scaleMode}
             onChange={e => patch({ scaleMode: e.target.value as AddonExportSettings["scaleMode"] })}
           >
-            <option value="fit">Fit to screen - same proportions as the editor</option>
-            <option value="absolute">Absolute units - keep the drawn numbers</option>
+            <option value="fit">Fit to screen</option>
+            <option value="absolute">Absolute units</option>
           </select>
         </div>
 
@@ -262,7 +253,7 @@ export function ExportAddonModal({ open, onClose }: Props) {
           <div className="jf-addon__section">
             <div className="jf-addon__section-head">
               <span>Generated script</span>
-              <button type="button" className="jf-btn" onClick={copyScript}>
+              <button type="button" className="jf-btn" onClick={() => copyScript().catch(reason => setError(String(reason)))}>
                 {copied ? <Check size={13} strokeWidth={1.75} /> : <Copy size={13} strokeWidth={1.75} />}
                 <span>{copied ? "Copied" : "Copy"}</span>
               </button>
@@ -299,7 +290,7 @@ export function ExportAddonModal({ open, onClose }: Props) {
         {result && (
           <div className="jf-addon__section">
             <div className="jf-addon__section-head">
-              <span>{result.filename} - {result.files.length} files</span>
+              <span>{result.filename}, {result.files.length} files</span>
             </div>
             {result.warnings.length > 0 && (
               <ul className="jf-addon__warnings">

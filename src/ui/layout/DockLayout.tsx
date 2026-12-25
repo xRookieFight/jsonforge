@@ -7,8 +7,8 @@ export type DockId =
   | "hierarchy"
   | "canvas"
   | "properties"
-  | "textures"
   | "bindings"
+  | "textures"
   | "json";
 
 /** Mosaic 7 stores an n-ary tree but still accepts the old first/second one. */

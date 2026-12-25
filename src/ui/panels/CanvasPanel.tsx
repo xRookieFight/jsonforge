@@ -37,6 +37,7 @@ export function CanvasPanel() {
   const zoom = useEditorStore(s => s.zoom);
   const panX = useEditorStore(s => s.panX);
   const panY = useEditorStore(s => s.panY);
+  const showRulers = useEditorStore(s => s.showRulers);
   const showGrid = useEditorStore(s => s.showGrid);
   const gridSize = useEditorStore(s => s.gridSize);
   const uiScale = useEditorStore(s => s.uiScale);
@@ -209,6 +210,10 @@ export function CanvasPanel() {
           <SelectionOverlay rootBox={rootBox} />
         </div>
       </div>
+      {showRulers && viewMode === "edit" && <>
+        <Ruler length={rootSize[0]} scale={zoom * uiScale} pan={panX} />
+        <Ruler length={rootSize[1]} scale={zoom * uiScale} pan={panY} vertical />
+      </>}
       <CanvasToolbar
         onReset={fitToView}
         onIn={zoomIn}
@@ -320,6 +325,20 @@ function CanvasToolbar({
         <RotateCcw size={13} strokeWidth={1.75} />
       </button>
       <span className="jf-canvas__hint">{spaceDown ? "PAN" : "drag · wheel zoom"}</span>
+    </div>
+  );
+}
+
+function Ruler({ length, scale, pan, vertical }: { length: number; scale: number; pan: number; vertical?: boolean }) {
+  const interval = 2 ** Math.max(0, Math.ceil(Math.log2(42 / scale)));
+  const count = Math.max(0, Math.min(512, Math.floor(length / interval) + 1));
+  return (
+    <div className={vertical ? "ruler vertical" : "ruler"} aria-hidden="true">
+      {Array.from({ length: count }, (_, i) => {
+        const value = i * interval;
+        const offset = pan + (value - length / 2) * scale;
+        return <span key={i} style={{ [vertical ? "top" : "left"]: `calc(50% + ${offset}px)` }}>{value}</span>;
+      })}
     </div>
   );
 }

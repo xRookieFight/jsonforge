@@ -7,6 +7,7 @@ const ALL_GROUPS = "all";
 
 export function TexturesPanel() {
   const [list, setList] = useState<TextureMeta[]>([]);
+  const [error, setError] = useState("");
   const [group, setGroup] = useState<string>(ALL_GROUPS);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -30,6 +31,7 @@ export function TexturesPanel() {
 
   const handleUpload = async (files: FileList | null) => {
     if (!files) return;
+    setError("");
     const service = Container.resolve<TextureService>(TextureService.NAME);
     for (const file of Array.from(files)) {
       await service.upload(file);
@@ -49,7 +51,7 @@ export function TexturesPanel() {
           hidden
           multiple
           accept="image/*"
-          onChange={e => handleUpload(e.target.files)}
+          onChange={e => handleUpload(e.target.files).catch(reason => setError(String(reason)))}
         />
         <select className="jf-input jf-select" value={group} onChange={e => setGroup(e.target.value)}>
           <option value={ALL_GROUPS}>All ({list.length})</option>
@@ -60,13 +62,14 @@ export function TexturesPanel() {
           ))}
         </select>
       </div>
+      {error && <div role="alert">{error}</div>}
       <div className="jf-textures__grid">
         {shown.map(tex => (
           <div
             className="jf-texture-card"
             key={tex.id}
             draggable
-            title={`${tex.name} - drag onto an image element or texture field`}
+            title={`${tex.name}, drag onto an image element or texture field`}
             onDragStart={e => {
               e.dataTransfer.effectAllowed = "copy";
               e.dataTransfer.setData("application/jsonforge-texture", tex.name);
@@ -81,7 +84,7 @@ export function TexturesPanel() {
                 type="button"
                 className="jf-icon-btn jf-texture-card__remove"
                 title="Remove"
-                onClick={() => Container.resolve<TextureService>(TextureService.NAME).remove(tex.id)}
+                onClick={() => Container.resolve<TextureService>(TextureService.NAME).remove(tex.id).catch(reason => setError(String(reason)))}
               >
                 <Trash2 size={12} strokeWidth={1.75} />
               </button>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, Lock } from "lucide-react";
 import { Container } from "../../core/di/Container";
 import { ProjectService } from "../../core/services/ProjectService";
 import { ElementNode } from "../../core/element/ElementNode";
@@ -14,7 +14,7 @@ type DropZone = "before" | "into" | "after";
  *
  * `dataTransfer` only hands its payload back on drop, so a row being dragged
  * over cannot ask what is coming. Without it every row lights up, including
- * the ones inside the dragged element - which the move then refuses, leaving
+ * the ones inside the dragged element, which the move then refuses, leaving
  * the drop looking broken.
  */
 let dragging: string | null = null;
@@ -219,6 +219,7 @@ function TreeRow({ node, parent, selection, ancestors, onSelect, onRename, onMov
           <button
             type="button"
             className="jf-tree__caret"
+            aria-label={collapsed ? "Expand" : "Collapse"}
             onClick={e => {
               e.stopPropagation();
               setCollapsed(!collapsed);
@@ -260,6 +261,7 @@ function TreeRow({ node, parent, selection, ancestors, onSelect, onRename, onMov
             {node.name}
           </span>
         )}
+        {node.locked && <Lock size={12} aria-label="Locked" />}
         {hasChildren && <span className="jf-tree__count">{node.children.length}</span>}
         <span className="jf-tree__type">{meta?.label}</span>
       </div>

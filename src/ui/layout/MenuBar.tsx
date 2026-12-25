@@ -1,21 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { Hammer } from "lucide-react";
+import { Box, Package, Save, Settings } from "lucide-react";
 import { useProjectStore } from "../../state/projectStore";
 import { Container } from "../../core/di/Container";
 import { HistoryService } from "../../core/services/HistoryService";
 import { ProjectService } from "../../core/services/ProjectService";
 import { FileService } from "../../core/services/FileService";
-import { JsonUiExporter } from "../../core/io/JsonUiExporter";
-import { JsonUiImporter } from "../../core/io/JsonUiImporter";
+import { ProjectFileService } from "../../core/services/ProjectFileService";
 import { ProjectSerializer } from "../../core/io/ProjectSerializer";
-import { JfProjectFormat } from "../../core/io/JfProjectFormat";
 
 interface Props {
   onShowSettings(): void;
   onShowAbout(): void;
   onShowNewProject(): void;
   onShowExportAddon(): void;
-  onCloseProject(): void;
+  onError(reason: unknown): void;
 }
 
 interface MenuDef {
@@ -23,10 +21,11 @@ interface MenuDef {
   items: Array<{ label: string; shortcut?: string; action(): void } | { separator: true }>;
 }
 
-export function MenuBar({ onShowSettings, onShowAbout, onShowNewProject, onShowExportAddon, onCloseProject }: Props) {
+export function MenuBar({ onShowSettings, onShowAbout, onShowNewProject, onShowExportAddon, onError }: Props) {
+  const files = Container.resolve<ProjectFileService>(ProjectFileService.NAME);
   const namespace = useProjectStore(s => s.namespace);
   const dirty = useProjectStore(s => s.dirty);
-  const rootName = useProjectStore(s => s.rootName);
+  const project = Container.resolve<ProjectService>(ProjectService.NAME);
   const setNamespace = useProjectStore(s => s.setNamespace);
 
   const [open, setOpen] = useState<string | null>(null);
@@ -44,17 +43,16 @@ export function MenuBar({ onShowSettings, onShowAbout, onShowNewProject, onShowE
     label: "File",
     items: [
       { label: "New Project", shortcut: "Ctrl+N", action: onShowNewProject },
-      { label: "Open .jfproject...", shortcut: "Ctrl+O", action: () => openBundle() },
-      { label: "Save .jfproject", shortcut: "Ctrl+S", action: () => saveBundle() },
+      { label: "Open Project…", shortcut: "Ctrl+O", action: () => files.open().catch(onError) },
+      { label: "Save", shortcut: "Ctrl+S", action: () => files.save().catch(onError) },
+      { label: "Save As…", shortcut: "Ctrl+Shift+S", action: () => files.saveAs().catch(onError) },
+      { label: "Save Project Outline", action: () => saveProject().catch(onError) },
       { separator: true },
-      { label: "Save Project Outline", action: () => saveProject() },
-      { label: "Open Project Outline...", action: () => openProject() },
-      { separator: true },
-      { label: "Import JSON UI...", action: () => importJsonUi() },
-      { label: "Export JSON UI...", action: () => exportJsonUi() },
+      { label: "Import JSON UI…", action: () => files.importJsonUi().catch(onError) },
+      { label: "Export JSON UI…", action: () => files.exportJsonUi().catch(onError) },
       { label: "Export Addon (.mcaddon)...", action: onShowExportAddon },
       { separator: true },
-      { label: "Close Project", action: onCloseProject }
+      { label: "Close Project", action: () => files.closeProject().catch(onError) }
     ]
   };
 
@@ -76,9 +74,9 @@ export function MenuBar({ onShowSettings, onShowAbout, onShowNewProject, onShowE
   const menus: MenuDef[] = [file, edit, help];
 
   return (
-    <div className="jf-menubar" ref={wrapperRef}>
+    <div className="jf-menubar" ref={wrapperRef} onKeyDown={e => { if (e.key === "Escape") setOpen(null); }}>
       <div className="jf-menubar__brand">
-        <Hammer size={16} strokeWidth={2} className="jf-menubar__logo" />
+        <Box size={16} strokeWidth={2} className="jf-menubar__logo" />
         <span className="jf-menubar__title">JsonForge</span>
       </div>
       <div className="jf-menubar__menus">
@@ -126,21 +124,15 @@ export function MenuBar({ onShowSettings, onShowAbout, onShowNewProject, onShowE
           />
         </label>
         <span className="jf-menubar__doc">
-          {rootName}
+          {files.fileName() ?? (project.hasProject() ? project.getMeta().name : "")}
           {dirty ? " •" : ""}
         </span>
+        <button className="jf-icon-btn" title="Settings" onClick={onShowSettings}><Settings size={16} /></button>
+        <button className="jf-icon-btn" title="Save project" onClick={() => files.save().catch(onError)}><Save size={16} /></button>
+        <button className="jf-btn jf-btn--primary" onClick={onShowExportAddon}><Package size={15} />Export</button>
       </div>
     </div>
   );
-}
-
-async function openProject(): Promise<void> {
-  const fileService = Container.resolve<FileService>(FileService.NAME);
-  const result = await fileService.openFile([{ name: "JsonForge Project", extensions: ["jfproj", "json"] }]);
-  if (!result) return;
-  const snapshot = ProjectSerializer.fromJson(result.content);
-  const project = Container.resolve<ProjectService>(ProjectService.NAME);
-  project.load(snapshot);
 }
 
 async function saveProject(): Promise<void> {
@@ -152,49 +144,4 @@ async function saveProject(): Promise<void> {
   await fileService.saveFile(text, project.getMeta().name + ".jfproj", [
     { name: "JsonForge Project", extensions: ["jfproj"] }
   ]);
-  project.markClean();
-}
-
-async function importJsonUi(): Promise<void> {
-  const fileService = Container.resolve<FileService>(FileService.NAME);
-  const result = await fileService.openFile([{ name: "JSON UI", extensions: ["json"] }]);
-  if (!result) return;
-  const importer = new JsonUiImporter();
-  const { namespace, root } = importer.import(result.content);
-  const project = Container.resolve<ProjectService>(ProjectService.NAME);
-  const meta = project.hasProject()
-    ? { ...project.getMeta(), namespace, rootId: root.id, updatedAt: Date.now() }
-    : { id: root.id, name: root.name, namespace, rootId: root.id, createdAt: Date.now(), updatedAt: Date.now() };
-  project.set(meta, root);
-}
-
-async function exportJsonUi(): Promise<void> {
-  const project = Container.resolve<ProjectService>(ProjectService.NAME);
-  if (!project.hasProject()) return;
-  const exporter = new JsonUiExporter();
-  const result = exporter.export(project.getMeta().namespace, project.getRoot());
-  const fileService = Container.resolve<FileService>(FileService.NAME);
-  await fileService.saveFile(result.text, project.getRoot().name + ".json", [
-    { name: "JSON UI", extensions: ["json"] }
-  ]);
-}
-
-async function saveBundle(): Promise<void> {
-  const project = Container.resolve<ProjectService>(ProjectService.NAME);
-  if (!project.hasProject()) return;
-  const text = await JfProjectFormat.export();
-  const fileService = Container.resolve<FileService>(FileService.NAME);
-  await fileService.saveFile(text, project.getMeta().name + "." + JfProjectFormat.EXTENSION, [
-    { name: "JsonForge Bundle", extensions: [JfProjectFormat.EXTENSION] }
-  ]);
-  project.markClean();
-}
-
-async function openBundle(): Promise<void> {
-  const fileService = Container.resolve<FileService>(FileService.NAME);
-  const result = await fileService.openFile([
-    { name: "JsonForge Bundle", extensions: [JfProjectFormat.EXTENSION] }
-  ]);
-  if (!result) return;
-  await JfProjectFormat.import(result.content);
 }

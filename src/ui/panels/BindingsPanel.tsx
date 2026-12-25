@@ -24,12 +24,11 @@ export function BindingsPanel() {
 
   if (!primary) return <div className="jf-panel jf-bindings jf-bindings--empty">Select an element to manage bindings.</div>;
 
-  const service = Container.resolve<BindingService>(BindingService.NAME);
+  const commit = useProjectStore.getState().setBindings;
 
   const updateBinding = (idx: number, patch: Partial<BindingDescriptor>) => {
     const next = bindings.map((b, i) => (i === idx ? { ...b, ...patch } : b));
-    setBindings(next);
-    service.set(primary, next);
+    commit(primary, next);
   };
 
   const addBinding = () => {
@@ -37,14 +36,12 @@ export function BindingsPanel() {
       ...bindings,
       { id: nanoid(8), binding_name: "", binding_type: "global" }
     ];
-    setBindings(next);
-    service.set(primary, next);
+    commit(primary, next);
   };
 
   const removeBinding = (idx: number) => {
     const next = bindings.filter((_, i) => i !== idx);
-    setBindings(next);
-    service.set(primary, next);
+    commit(primary, next);
   };
 
   return (
@@ -82,14 +79,14 @@ export function BindingsPanel() {
                 <option value="none">none</option>
               </select>
             </div>
-            <div className="jf-binding__row">
-              <label>source_property</label>
-              <input className="jf-input" value={binding.source_property_name ?? ""} onChange={e => updateBinding(idx, { source_property_name: e.target.value })} />
-            </div>
-            <div className="jf-binding__row">
-              <label>target_property</label>
-              <input className="jf-input" value={binding.target_property_name ?? ""} onChange={e => updateBinding(idx, { target_property_name: e.target.value })} />
-            </div>
+            {(["source_property_name", "target_property_name", "source_control_name", "binding_collection_name",
+              "binding_name_override", "binding_condition"] as const).map(key => (
+              <label key={key} className="jf-binding__row">
+                {key}
+                <input className="jf-input" value={binding[key] ?? ""}
+                  onChange={e => updateBinding(idx, { [key]: e.target.value || undefined })} />
+              </label>
+            ))}
           </div>
         ))}
         {bindings.length === 0 && <div className="jf-bindings__empty">No bindings on this element.</div>}

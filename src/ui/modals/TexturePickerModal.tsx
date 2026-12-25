@@ -22,6 +22,8 @@ export function TexturePickerModal({ open, value, onClose, onPick }: Props) {
   const [search, setSearch] = useState("");
   const [png, setPng] = useState<File | null>(null);
   const [json, setJson] = useState<File | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [error, setError] = useState("");
   const pngRef = useRef<HTMLInputElement>(null);
   const jsonRef = useRef<HTMLInputElement>(null);
 
@@ -35,12 +37,10 @@ export function TexturePickerModal({ open, value, onClose, onPick }: Props) {
 
   useEffect(() => {
     if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose]);
+    const dialog = dialogRef.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, [open]);
 
   const groups = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -74,7 +74,7 @@ export function TexturePickerModal({ open, value, onClose, onPick }: Props) {
           service.setNineSlice(meta.id, [l, t, r, b]);
         }
       } catch {
-        /* invalid sidecar - the texture is still usable without nine-slice */
+        setError("The PNG was imported, but the nine slice file could not be read.");
       }
     }
     setPng(null);
@@ -82,7 +82,8 @@ export function TexturePickerModal({ open, value, onClose, onPick }: Props) {
   };
 
   return (
-    <div className="jf-modal__backdrop" onMouseDown={onClose}>
+    <dialog ref={dialogRef} aria-label="Select Texture" className="jf-modal__backdrop" onCancel={onClose}
+      onKeyDown={e => e.stopPropagation()} onMouseDown={onClose}>
       <div className="jf-picker" onMouseDown={e => e.stopPropagation()}>
         <div className="jf-picker__header">
           <span className="jf-picker__title">Select Texture</span>
@@ -109,7 +110,10 @@ export function TexturePickerModal({ open, value, onClose, onPick }: Props) {
           <button type="button" className="jf-btn" onClick={() => jsonRef.current?.click()}>
             {json?.name ?? "nine-slice JSON (optional)"}
           </button>
-          <button type="button" className="jf-btn jf-btn--primary" disabled={!png} onClick={doUpload}>
+          <button type="button" className="jf-btn jf-btn--primary" disabled={!png} onClick={() => {
+            setError("");
+            void doUpload().catch(reason => setError(String(reason)));
+          }}>
             <Upload size={13} strokeWidth={1.75} />
             <span>Upload</span>
           </button>
@@ -117,6 +121,7 @@ export function TexturePickerModal({ open, value, onClose, onPick }: Props) {
           <input ref={jsonRef} type="file" accept=".json" hidden onChange={e => setJson(e.target.files?.[0] ?? null)} />
         </div>
 
+        {error && <div role="alert">{error}</div>}
         <div className="jf-picker__body">
           {groups.length === 0 && <div className="jf-picker__empty">No texture matches "{search}".</div>}
           {groups.map(([label, items]) => (
@@ -148,7 +153,7 @@ export function TexturePickerModal({ open, value, onClose, onPick }: Props) {
                         title="Remove"
                         onClick={e => {
                           e.stopPropagation();
-                          void Container.resolve<TextureService>(TextureService.NAME).remove(meta.id);
+                          void Container.resolve<TextureService>(TextureService.NAME).remove(meta.id).catch(reason => setError(String(reason)));
                         }}
                       >
                         <Trash2 size={11} strokeWidth={1.75} />
@@ -161,6 +166,6 @@ export function TexturePickerModal({ open, value, onClose, onPick }: Props) {
           ))}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

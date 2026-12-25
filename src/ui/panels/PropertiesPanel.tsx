@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronRight, Scaling } from "lucide-react";
+import { ChevronDown, ChevronRight, Lock, LockOpen, Scaling } from "lucide-react";
 import { Container } from "../../core/di/Container";
 import { ProjectService } from "../../core/services/ProjectService";
 import { ElementRegistry } from "../../core/element/ElementRegistry";
@@ -10,6 +10,7 @@ import { PropertyDescriptor, PropertyValue } from "../../core/property/base/Prop
 import { PropertyEntry } from "../canvas/textureDrop";
 
 export function PropertiesPanel() {
+  const setLocked = useProjectStore(s => s.setLocked);
   const version = useProjectStore(s => s.version);
   const primary = useProjectStore(s => s.primarySelection);
   const setProperty = useProjectStore(s => s.setProperty);
@@ -54,7 +55,11 @@ export function PropertiesPanel() {
             if (e.target.value && e.target.value !== node.name) renameElement(node.id, e.target.value);
           }}
         />
-        <div className="jf-properties__type">{type.metadata().label}</div>
+        <div className="jf-properties__type">{type.metadata().label}
+          <button className="jf-icon-btn" title={node.locked ? "Unlock" : "Lock"} onClick={() => setLocked(node.id, !node.locked)}>
+            {node.locked ? <Lock size={15} /> : <LockOpen size={15} />}
+          </button>
+        </div>
       </div>
       <ScaleTool
         node={node}
@@ -151,6 +156,7 @@ function ScaleTool({ node, onApply }: { node: ElementNode; onApply(entries: Prop
 }
 
 function PropertyGroup({ name, descriptors, node, onChange }: GroupProps) {
+  const screens = useProjectStore(s => s.screens);
   const [open, setOpen] = useState(true);
   return (
     <div className="jf-properties__group">
@@ -168,7 +174,12 @@ function PropertyGroup({ name, descriptors, node, onChange }: GroupProps) {
                   {descriptor.label}
                 </label>
                 <div className="jf-properties__field">
-                  <PropertyField descriptor={descriptor} value={value} onChange={v => onChange(node.id, descriptor.key, v)} />
+                  {descriptor.key === "action_value" && node.properties.action_type === "screen" ? (
+                    <select className="jf-input" value={String(value ?? "")} onChange={e => onChange(node.id, descriptor.key, e.target.value)}>
+                      <option value="">Choose screen</option>
+                      {screens.map(screen => <option key={screen.id}>{screen.name}</option>)}
+                    </select>
+                  ) : <PropertyField descriptor={descriptor} value={value} onChange={v => onChange(node.id, descriptor.key, v)} />}
                 </div>
               </div>
             );

@@ -1,4 +1,4 @@
-import { ReactNode, useEffect } from "react";
+import { ReactNode, useEffect, useRef } from "react";
 import { X } from "lucide-react";
 
 interface Props {
@@ -10,19 +10,19 @@ interface Props {
 }
 
 export function ModalShell({ title, open, onClose, children, width = 480 }: Props) {
+  const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose]);
+    const dialog = ref.current;
+    if (!open || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [open]);
 
   if (!open) return null;
 
   return (
-    <div className="jf-modal__backdrop" onMouseDown={onClose}>
+    <dialog ref={ref} className="jf-modal__backdrop" aria-label={title} onCancel={onClose}
+      onKeyDown={e => e.stopPropagation()} onMouseDown={onClose}>
       <div
         className="jf-modal__shell"
         style={{ width }}
@@ -30,12 +30,12 @@ export function ModalShell({ title, open, onClose, children, width = 480 }: Prop
       >
         <div className="jf-modal__header">
           <span>{title}</span>
-          <button type="button" className="jf-icon-btn" onClick={onClose}>
+          <button type="button" aria-label="Close" className="jf-icon-btn" onClick={onClose}>
             <X size={14} strokeWidth={2} />
           </button>
         </div>
         <div className="jf-modal__body">{children}</div>
       </div>
-    </div>
+    </dialog>
   );
 }

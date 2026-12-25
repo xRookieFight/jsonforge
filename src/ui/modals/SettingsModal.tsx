@@ -1,3 +1,4 @@
+import { McpSettings } from "../mcp/McpSettings";
 import { ModalShell } from "./ModalShell";
 import { useEditorStore } from "../../state/editorStore";
 
@@ -20,7 +21,7 @@ export function SettingsModal({ open, onClose }: Props) {
 
   return (
     <ModalShell title="Settings" open={open} onClose={onClose}>
-      <div className="jf-form">
+      <div className="jf-form settings"><h3>Canvas</h3>
         <div className="jf-form__row">
           <label>Grid Size</label>
           <input
@@ -33,7 +34,7 @@ export function SettingsModal({ open, onClose }: Props) {
           />
         </div>
         <div className="jf-form__row">
-          <label title="Canvas pixels per JSON UI unit - the game scales the UI up too">Canvas Scale</label>
+          <label title="Canvas pixels per JSON UI unit, the game scales the UI up too">Canvas Scale</label>
           <input
             className="jf-input"
             type="number"
@@ -66,6 +67,7 @@ export function SettingsModal({ open, onClose }: Props) {
             onChange={e => setViewportBgColor(e.target.value)}
           />
         </div>
+        <McpSettings />
         <div className="jf-form__actions">
           <button type="button" className="jf-btn jf-btn--primary" onClick={onClose}>Done</button>
         </div>

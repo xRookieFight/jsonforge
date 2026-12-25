@@ -3,24 +3,6 @@ import react from "@vitejs/plugin-react";
 import electron from "vite-plugin-electron";
 import renderer from "vite-plugin-electron-renderer";
 import { resolve } from "node:path";
-import { mkdirSync, existsSync, copyFileSync } from "node:fs";
-function syncPreloadCjs() {
-    const src = resolve(__dirname, "electron/preload.cjs");
-    const dir = resolve(__dirname, "dist-electron");
-    const dest = resolve(dir, "preload.cjs");
-    if (!existsSync(dir))
-        mkdirSync(dir, { recursive: true });
-    copyFileSync(src, dest);
-}
-function copyPreloadCjs() {
-    return {
-        name: "copy-preload-cjs",
-        buildStart() { syncPreloadCjs(); },
-        closeBundle() { syncPreloadCjs(); },
-        configureServer() { syncPreloadCjs(); }
-    };
-}
-syncPreloadCjs();
 export default defineConfig(({ mode }) => {
     const isElectron = mode === "electron";
     return {
@@ -43,7 +25,6 @@ export default defineConfig(({ mode }) => {
                         {
                             entry: "electron/main.ts",
                             vite: {
-                                plugins: [copyPreloadCjs()],
                                 build: {
                                     outDir: "dist-electron",
                                     emptyOutDir: false,
@@ -52,9 +33,20 @@ export default defineConfig(({ mode }) => {
                                     }
                                 }
                             }
+                        },
+                        {
+                            onstart: ({ reload }) => reload(),
+                            vite: {
+                                build: {
+                                    outDir: "dist-electron",
+                                    emptyOutDir: false,
+                                    // The package is ESM, and Electron only takes a .cjs preload there.
+                                    lib: { entry: "electron/preload.ts", formats: ["cjs"], fileName: () => "preload.cjs" },
+                                    rollupOptions: { external: ["electron"] }
+                                }
+                            }
                         }
                     ]),
-                    copyPreloadCjs(),
                     renderer()
                 ]
                 : [])

@@ -31,7 +31,7 @@ installer/      Generated installers (gitignored except README)
 
 * **Strict OOP**. Domain logic lives in classes under `src/core`. UI is React,
   but service access goes through `Container.resolve`.
-* TypeScript strict mode. Run `npm run lint` before pushing.
+* TypeScript strict mode. Run `npm run lint` and `npm test` before pushing.
 * Add new element types under `src/core/element/impl/` and register them in
   `ElementBootstrap`.
 * Add new services by extending `Service`, picking a `ServicePriority`, and

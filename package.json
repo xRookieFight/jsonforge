@@ -16,9 +16,11 @@
     "build:electron": "tsc -b && vite build --mode electron && electron-builder",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
+    "test": "vitest run",
     "start": "electron ."
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@monaco-editor/react": "^4.6.0",
     "discord-rpc": "^4.0.1",
     "electron-updater": "^6.8.9",
@@ -30,6 +32,7 @@
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-mosaic-component": "^7.0.0",
+    "zod": "^4.6.7",
     "zustand": "^5.0.14"
   },
   "devDependencies": {
@@ -42,7 +45,8 @@
     "typescript": "^6.0.3",
     "vite": "^8.0.16",
     "vite-plugin-electron": "^1.0.0",
-    "vite-plugin-electron-renderer": "^1.0.0"
+    "vite-plugin-electron-renderer": "^1.0.0",
+    "vitest": "^5.1.2"
   },
   "build": {
     "appId": "com.jsonforge.jsonforge",

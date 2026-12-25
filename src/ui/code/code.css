@@ -1,0 +1,367 @@
+/* Standalone VS Code Dark Modern chrome for the JSON UI code editor. */
+
+.jf-code {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: #1f1f1f;
+  color: #cccccc;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 12px;
+  user-select: none;
+  overflow: hidden;
+  border-top: 1px solid #2b2b2b;
+}
+
+.jf-code__tabs {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  height: 35px;
+  min-height: 35px;
+  background: #181818;
+  border-bottom: 1px solid #2b2b2b;
+}
+
+.jf-code__tab-list {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.jf-code__tab-list::-webkit-scrollbar {
+  display: none;
+}
+
+.jf-code__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  background: #1f1f1f;
+  color: #ffffff;
+  border-right: 1px solid #2b2b2b;
+  border-top: 1px solid #0078d4;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.jf-code__tab-icon {
+  display: inline-flex;
+  align-items: center;
+  color: #cbcb41;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+
+.jf-code__tab-name {
+  font-weight: 400;
+}
+
+.jf-code__tab-dirty {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffffff;
+  opacity: 0.85;
+}
+
+.jf-code__tab-error {
+  color: #f14c4c;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.jf-code__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px;
+  flex-shrink: 0;
+}
+
+.jf-code__action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #cccccc;
+  cursor: pointer;
+}
+
+.jf-code__action-btn:hover {
+  background: #2a2d2e;
+  color: #ffffff;
+}
+
+.jf-code__action-btn:active {
+  background: #37373d;
+}
+
+.jf-code__breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0 10px;
+  background: #1f1f1f;
+  border-bottom: 1px solid #2b2b2b;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+
+.jf-code__breadcrumbs::-webkit-scrollbar {
+  display: none;
+}
+
+.jf-code__crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 4px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: #a9a9a9;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.jf-code__crumb:hover {
+  background: #2a2d2e;
+  color: #ffffff;
+}
+
+.jf-code__crumb--active {
+  color: #e0e0e0;
+}
+
+.jf-code__crumb-sep {
+  color: #6e7681;
+  display: inline-flex;
+  align-items: center;
+}
+
+.jf-code__crumb-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.jf-code__crumb-dot--control {
+  background: #75beff;
+}
+
+.jf-code__crumb-dot--property {
+  background: #9cdcfe;
+}
+
+.jf-code__crumb-dot--array {
+  background: #dcdcaa;
+}
+
+.jf-code__editor {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  background: #1f1f1f;
+  user-select: text;
+}
+
+.jf-code__selected-line {
+  background: rgba(0, 120, 212, 0.14);
+}
+
+.jf-code__selected-glyph {
+  border-left: 2px solid #0078d4;
+}
+
+.jf-code__problems {
+  display: flex;
+  flex-direction: column;
+  max-height: 140px;
+  background: #181818;
+  border-top: 1px solid #2b2b2b;
+  overflow: hidden;
+}
+
+.jf-code__problems-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 26px;
+  padding: 0 10px;
+  border-bottom: 1px solid #2b2b2b;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #cccccc;
+}
+
+.jf-code__problems-list {
+  overflow-y: auto;
+  padding: 2px 0;
+}
+
+.jf-code__problem-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 3px 10px;
+  border: none;
+  background: transparent;
+  color: #cccccc;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.jf-code__problem-row:hover {
+  background: #2a2d2e;
+}
+
+.jf-code__problem-icon--error {
+  color: #f14c4c;
+  flex-shrink: 0;
+}
+
+.jf-code__problem-icon--warning {
+  color: #cca700;
+  flex-shrink: 0;
+}
+
+.jf-code__problem-msg {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jf-code__problem-pos {
+  color: #858585;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.jf-code__problems-empty {
+  padding: 8px 12px;
+  color: #858585;
+  font-size: 12px;
+}
+
+.jf-code__statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 22px;
+  min-height: 22px;
+  padding: 0 8px;
+  background: #181818;
+  border-top: 1px solid #2b2b2b;
+  color: #cccccc;
+  font-size: 11px;
+}
+
+.jf-code__status-left,
+.jf-code__status-right {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.jf-code__status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
+  border: none;
+  background: transparent;
+  color: #cccccc;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.jf-code__status-item--clickable {
+  cursor: pointer;
+}
+
+.jf-code__status-item--clickable:hover {
+  background: #2a2d2e;
+  color: #ffffff;
+}
+
+.jf-code__status-item--error {
+  color: #f48771;
+}
+
+.jf-code__status-item--warn {
+  color: #cca700;
+}
+
+.jf-code__status-item--ok {
+  color: #89d185;
+}
+
+.jf-code__state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  padding: 20px;
+  background: #1f1f1f;
+  color: #cccccc;
+  text-align: center;
+}
+
+.jf-code__state-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.jf-code__state-msg {
+  max-width: 420px;
+  font-size: 12px;
+  color: #9d9d9d;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  word-break: break-word;
+}
+
+.jf-code__state-btn {
+  padding: 5px 12px;
+  border: 1px solid #0078d4;
+  border-radius: 3px;
+  background: #0078d4;
+  color: #ffffff;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.jf-code__state-btn:hover {
+  background: #1084d8;
+}

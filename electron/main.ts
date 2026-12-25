@@ -5,6 +5,7 @@ import { readFile, writeFile, mkdir, readdir, stat, rm } from "node:fs/promises"
 import { homedir } from "node:os";
 import { DiscordRpcManager, DiscordActivityState } from "./DiscordRpcManager";
 import { AutoUpdaterManager } from "./AutoUpdaterManager";
+import { McpManager } from "./mcp/McpManager";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const isDev = !app.isPackaged;
@@ -62,11 +63,6 @@ class WindowManager {
     } else {
       this.window.loadFile(join(__dirname, "..", "dist", "index.html"));
     }
-
-    this.window.webContents.on("did-finish-load", () => {
-      const path = this.pending.consume();
-      if (path) this.window?.webContents.send("file:openRequested", path);
-    });
 
     this.window.webContents.setWindowOpenHandler(({ url }) => {
       shell.openExternal(url);
@@ -298,6 +294,29 @@ class JsonForgeApp {
   private readonly discordRpc = new DiscordRpcManager();
   private readonly discordBridge = new DiscordBridge(this.discordRpc);
   private readonly updater = new AutoUpdaterManager();
+  private readonly mcp = new McpManager(() => this.windowManager.get());
+  private rendererReady = false;
+
+  private deliverOpenRequest(path: string): void {
+    const window = this.windowManager.get();
+    if (window && !window.isDestroyed() && this.rendererReady) {
+      window.webContents.send("file:openRequested", path);
+    } else {
+      this.pending.enqueue(path);
+    }
+  }
+
+  private openWindow(): BrowserWindow {
+    const window = this.windowManager.create();
+    window.on("closed", () => {
+      this.rendererReady = false;
+    });
+    window.webContents.on("did-start-navigation", (_e, _url, isInPlace, isMainFrame) => {
+      if (isMainFrame && !isInPlace) this.rendererReady = false;
+    });
+    this.appMenu.build(window);
+    return window;
+  }
 
   public bootstrap(): void {
     const gotLock = app.requestSingleInstanceLock();
@@ -308,20 +327,16 @@ class JsonForgeApp {
 
     app.on("second-instance", (_event, argv) => {
       const path = parseProjectArg(argv);
-      if (path) this.pending.enqueue(path);
       this.windowManager.focus();
-      const window = this.windowManager.get();
-      if (window) window.webContents.send("file:openRequested", path);
+      if (path) this.deliverOpenRequest(path);
     });
 
     app.on("open-file", (event, path) => {
       event.preventDefault();
-      this.pending.enqueue(path);
-      const window = this.windowManager.get();
-      if (window) window.webContents.send("file:openRequested", path);
+      this.deliverOpenRequest(path);
     });
 
-    app.whenReady().then(() => {
+    app.whenReady().then(async () => {
       const fromArgv = parseProjectArg(process.argv.slice(1));
       if (fromArgv) this.pending.enqueue(fromArgv);
 
@@ -329,23 +344,30 @@ class JsonForgeApp {
       this.worldBridge.register();
       this.dialogBridge.register(() => this.windowManager.get());
       this.discordBridge.register();
-      ipcMain.handle("file:consumeOpenRequest", () => this.pending.consume());
+      ipcMain.handle("file:consumeOpenRequest", () => {
+        this.rendererReady = true;
+        return this.pending.consume();
+      });
 
-      const window = this.windowManager.create();
-      this.appMenu.build(window);
+      this.openWindow();
+      await this.mcp.init();
       void this.discordRpc.connect();
       void this.updater.start(() => this.windowManager.get());
     });
 
+    app.on("before-quit", () => {
+      void this.mcp.stop();
+    });
+
     app.on("window-all-closed", () => {
       this.discordRpc.destroy();
+      void this.mcp.stop();
       if (process.platform !== "darwin") app.quit();
     });
 
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) {
-        const window = this.windowManager.create();
-        this.appMenu.build(window);
+        this.openWindow();
       }
     });
   }

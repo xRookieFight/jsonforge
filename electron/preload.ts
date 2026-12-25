@@ -61,6 +61,26 @@ const bridge = {
       smallImageText?: string;
     }): Promise<void> => ipcRenderer.invoke("discord:setActivity", activity),
     setIdle: (): Promise<void> => ipcRenderer.invoke("discord:setIdle")
+  },
+
+  mcp: {
+    getStatus: () => ipcRenderer.invoke("mcp:getStatus"),
+    setEnabled: (enabled: boolean) => ipcRenderer.invoke("mcp:setEnabled", enabled),
+    setPort: (port: number) => ipcRenderer.invoke("mcp:setPort", port),
+    regenerateToken: () => ipcRenderer.invoke("mcp:regenerateToken"),
+    onStatusChanged: (handler: (status: unknown) => void): (() => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, status: unknown) => handler(status);
+      ipcRenderer.on("mcp:statusChanged", listener);
+      return () => ipcRenderer.removeListener("mcp:statusChanged", listener);
+    },
+    onRpcRequest: (handler: (request: unknown) => void): (() => void) => {
+      const listener = (_event: Electron.IpcRendererEvent, request: unknown) => handler(request);
+      ipcRenderer.on("mcp:rpcRequest", listener);
+      return () => ipcRenderer.removeListener("mcp:rpcRequest", listener);
+    },
+    sendRpcResponse: (response: unknown): void => {
+      ipcRenderer.send("mcp:rpcResponse", response);
+    }
   }
 };
 

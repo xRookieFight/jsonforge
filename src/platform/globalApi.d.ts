@@ -36,6 +36,68 @@ interface JsonForgeApi {
     }): Promise<void>;
     setIdle(): Promise<void>;
   };
+  mcp: {
+    getStatus(): Promise<{
+      available: boolean;
+      enabled: boolean;
+      running: boolean;
+      host: string;
+      port: number;
+      url: string;
+      token: string;
+      error: string | null;
+    }>;
+    setEnabled(enabled: boolean): Promise<{
+      available: boolean;
+      enabled: boolean;
+      running: boolean;
+      host: string;
+      port: number;
+      url: string;
+      token: string;
+      error: string | null;
+    }>;
+    setPort(port: number): Promise<{
+      available: boolean;
+      enabled: boolean;
+      running: boolean;
+      host: string;
+      port: number;
+      url: string;
+      token: string;
+      error: string | null;
+    }>;
+    regenerateToken(): Promise<{
+      available: boolean;
+      enabled: boolean;
+      running: boolean;
+      host: string;
+      port: number;
+      url: string;
+      token: string;
+      error: string | null;
+    }>;
+    onStatusChanged(handler: (status: {
+      available: boolean;
+      enabled: boolean;
+      running: boolean;
+      host: string;
+      port: number;
+      url: string;
+      token: string;
+      error: string | null;
+    }) => void): () => void;
+    onRpcRequest(handler: (request: {
+      requestId: string;
+      method: "tools/list" | "tools/call";
+      params?: Record<string, unknown>;
+    }) => void): () => void;
+    sendRpcResponse(response: {
+      requestId: string;
+      result?: unknown;
+      error?: { code: number; message: string };
+    }): void;
+  };
 }
 
 interface Window {

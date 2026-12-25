@@ -1,7 +1,6 @@
 import { createServer, IncomingMessage, Server as HttpServer, ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
-import { app } from "electron";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import {
@@ -28,6 +27,7 @@ export interface CaptureRect {
 export interface McpHttpServerOptions {
   port: number;
   token: string;
+  version?: string;
   maxBodyBytes?: number;
   maxSessions?: number;
   invokeRenderer: (
@@ -64,6 +64,7 @@ export class McpHttpServer {
   public static readonly HOST = "127.0.0.1";
   public static readonly PATH = "/mcp";
 
+  private readonly version: string;
   private readonly maxBodyBytes: number;
   private readonly maxSessions: number;
   private readonly invokeRenderer: McpHttpServerOptions["invokeRenderer"];
@@ -79,6 +80,7 @@ export class McpHttpServer {
     this.requestedPort = options.port;
     this.boundPort = options.port;
     this.token = options.token;
+    this.version = options.version ?? "dev";
     this.maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
     this.maxSessions = options.maxSessions ?? 32;
     this.invokeRenderer = options.invokeRenderer;
@@ -153,7 +155,7 @@ export class McpHttpServer {
 
   private createMcpServer(): Server {
     const server = new Server(
-      { name: "jsonforge", version: app.getVersion() },
+      { name: "jsonforge", version: this.version },
       { capabilities: { tools: {} } }
     );
 

@@ -165,6 +165,7 @@ export class McpManager {
     const server = new McpHttpServer({
       port: this.config.port,
       token: this.config.token,
+      version: app.getVersion(),
       invokeRenderer: (method, params) => this.invokeRenderer(method, params),
       captureCanvas: rect => this.captureCanvas(rect)
     });

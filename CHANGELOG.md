@@ -4,6 +4,54 @@ All notable changes to this project are documented here. Format based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioned with
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [0.3.0] - 2026-12-25
+
+### Added
+
+* Code editor in the style of Visual Studio Code. Edits to the JSON UI show up
+  on the canvas and the other way round, with completion, error markers and
+  undo of its own.
+* `grid` element. Elements are dropped into cells and dragged between them, and
+  rows and columns are added on the canvas.
+* MCP server in the desktop app. AI clients can read and edit the open project
+  through 27 tools. It is off by default, listens on 127.0.0.1 only and asks
+  for a token. See `docs/mcp.md`.
+* Import and export of plain JSON UI files from the File menu.
+* Projects hold several screens. Buttons with the screen action open them, and
+  a form export ships them all.
+* Validation of the project before an export: missing screens and textures,
+  incomplete bindings, repeated names, overfull grids.
+* Tests, run with `npm test` and in CI.
+
+### Changed
+
+* The whole interface is redesigned: colors, icons, welcome screen, panels and
+  dialogs, with Design, Split and Code views.
+* Development needs Node 22.
+* Forms of other addons open as the vanilla form while an exported pack is on.
+* Save writes back to the file the project came from. Save As asks for one.
+
+### Fixed
+
+* The JSON UI panel no longer hangs on loading. The editor is bundled with the
+  app and needs no network.
+* The canvas lays out stack panels and grids the way the export does.
+* Save and Open shortcuts work in the desktop app, and undo while typing acts
+  on the text.
+* The desktop preload script is built from its TypeScript source. The copy that
+  shipped had no access to worlds, which hid Install to World.
+* `.jfproject` files keep the textures of buttons, and nine-slice data of
+  uploaded textures survives a restart.
+* Bindings are kept by autosave, copy, paste and duplicate, and can be undone.
+* Undo history and bindings no longer leak from one project into the next.
+* Pasted elements no longer share their properties with the original.
+* Exported button grids land where the buttons were drawn for every anchor, and
+  in absolute layout as well.
+* Custom bindings on a form button no longer hide it in game.
+* Label text uses the full width of its box.
+
 ## [0.2.1] - 2026-08-27
 
 ### Fixed
@@ -144,7 +192,8 @@ All notable changes to this project are documented here. Format based on
   button, input_panel, toggle, custom), per-element property schema,
   bindings, undo/redo, JSON UI import/export, presets, Electron + web build.
 
-[Unreleased]: https://github.com/jfbedrock/jsonforge/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/jfbedrock/jsonforge/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/jfbedrock/jsonforge/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/jfbedrock/jsonforge/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/jfbedrock/jsonforge/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/jfbedrock/jsonforge/compare/v0.1.0...v0.1.1

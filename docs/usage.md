@@ -35,6 +35,18 @@ Two things are worth knowing before you start:
 6. Need everything smaller? Select the container and use **Scale with
    children** at the top of the Properties panel.
 
+### Grids
+
+Add a **grid** and drop elements into it. Each one takes the first free cell.
+Drag it to another cell to move it, onto an occupied one to swap the two. The
+plus and minus buttons beside a selected grid add and remove rows and columns.
+
+### Editing the code
+
+Switch to **Split** or **Code** at the top right to edit the JSON UI itself.
+Valid changes are drawn right away, and the canvas keeps its last valid state
+while the JSON is broken. Undo inside the editor acts on the text.
+
 ## 3. Export
 
 **File > Export Addon** gives you three targets:
@@ -56,6 +68,19 @@ top of the list.
 A form covers the whole screen, not the vanilla dialog box, and gets a close
 button in the top right corner of its outermost panel. You do not draw that
 one - it is added on export.
+
+Forms from other addons still open while the pack is on. Only a form whose
+title carries one of your screens is redirected, every other one stays vanilla.
+
+### Several screens
+
+A project can hold more than one screen. The start screen is the one the
+trigger item opens. Give a button the **screen** action and pick another screen
+to link them. A Form export ships them all, while a HUD overlay or a scoreboard
+only uses the start screen.
+
+With several screens the name in the form title is written in brackets, as in
+`[shop]`, so that `shop` and `shop_items` are never mixed up.
 
 ### Straight into a world
 
@@ -87,7 +112,9 @@ Two things follow from this:
   script has nowhere to go. Draw the largest table you need.
 
 Draw a single button and none of this applies - it stays exactly where it is,
-bound to its own index.
+bound to its own index. The same goes for buttons spread over several parents
+or placed in a stack panel or a grid: each one keeps its own place, look and
+index.
 
 ## 3.2 Titles from the script
 

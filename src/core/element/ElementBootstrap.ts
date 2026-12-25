@@ -1,6 +1,7 @@
 import { ElementRegistry } from "./ElementRegistry";
 import { PanelElement } from "./impl/PanelElement";
 import { StackPanelElement } from "./impl/StackPanelElement";
+import { GridElement } from "./impl/GridElement";
 import { CollectionPanelElement } from "./impl/CollectionPanelElement";
 import { ScrollingPanelElement } from "./impl/ScrollingPanelElement";
 import { ImageElement } from "./impl/ImageElement";
@@ -16,6 +17,7 @@ export class ElementBootstrap {
     if (registry.list().length > 0) return;
     registry.register(new PanelElement());
     registry.register(new StackPanelElement());
+    registry.register(new GridElement());
     registry.register(new CollectionPanelElement());
     registry.register(new ScrollingPanelElement());
     registry.register(new ImageElement());

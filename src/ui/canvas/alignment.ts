@@ -1,5 +1,5 @@
 import { ElementNode } from "../../core/element/ElementNode";
-import { ResolvedBox, computeBox } from "./anchorMath";
+import { ResolvedBox, computeBox, resolveAbsoluteBox } from "../../core/layout";
 import { PropertyEntry } from "./textureDrop";
 
 export type AlignMode = "left" | "center-h" | "right" | "top" | "center-v" | "bottom";
@@ -7,24 +7,16 @@ export type AlignMode = "left" | "center-h" | "right" | "top" | "center-v" | "bo
 /**
  * Box the node would occupy with a zero offset.
  *
- * Alignment cannot just write an offset: where the element lands also depends
- * on its anchors. Measuring the neutral position first turns "put it in the
- * middle" into a plain difference, whatever the anchors are.
+ * Measuring the neutral position first turns alignment into a plain difference,
+ * whatever the anchors are.
  */
 function baseBox(node: ElementNode, rootBox: ResolvedBox): { parent: ResolvedBox; box: ResolvedBox } | null {
   const path = node.path();
-  let parent = rootBox;
-  for (let i = 1; i < path.length - 1; i++) {
-    const current = path[i];
-    parent = computeBox(
-      parent,
-      (current.properties["size"] as [number, number]) ?? [120, 40],
-      (current.properties["offset"] as [number, number]) ?? [0, 0],
-      (current.properties["anchor_from"] as string) ?? "center",
-      (current.properties["anchor_to"] as string) ?? "center"
-    );
-  }
   if (path.length < 2) return null;
+  const root = path[0];
+  const parentNode = path[path.length - 2];
+  const parent = resolveAbsoluteBox(root, parentNode, rootBox);
+  if (!parent) return null;
   const box = computeBox(
     parent,
     (node.properties["size"] as [number, number]) ?? [120, 40],
